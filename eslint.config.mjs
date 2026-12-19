@@ -18,7 +18,8 @@ export default tseslint.config(
       'playwright/no-focused-test': 'error',
       'playwright/no-skipped-test': 'warn',
       'playwright/prefer-web-first-assertions': 'error',
-      'playwright/expect-expect': 'error',
+      // Page-object assertion helpers are named expect*; count them as assertions.
+      'playwright/expect-expect': ['error', { assertFunctionPatterns: ['(^|\\.)expect[A-Z]\\w*$'] }],
     },
   },
 );
