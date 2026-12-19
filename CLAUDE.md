@@ -13,10 +13,10 @@ Never add real companies, real people or private data. Credentials in `test-data
 - `tests/e2e/*.spec.ts`, `tests/api/*.spec.ts` Specs. Import `test`/`expect` from `fixtures`, never from `@playwright/test` (except in `playwright.config.ts`).
 - `test-data/` Static data and builders. No data inline in specs when it is reused.
 
-## Rules (enforced by `npm run lint` unless noted)
-1. No `waitForTimeout`, `networkidle`, `page.pause`, `{ force: true }`, `.only`. Wait with web-first assertions (`await expect(locator).toBeVisible()`).
-2. Locator priority: `getByRole` -> `getByLabel` -> `getByPlaceholder` -> `getByText` -> `getByTestId` (configured as `data-test`) as last resort. No CSS/XPath selectors. For repeated elements, scope: `items.filter({ hasText }).getByRole(...)`.
-3. Assert on the page, not on values you already read: use `expect(locator).toHaveText(...)`, not `expect(await locator.textContent())`.
+## Rules (marked [lint] = enforced by `npm run lint`; the rest are enforced by review)
+1. [lint] No `waitForTimeout`, `networkidle`, `page.pause`, `{ force: true }`, `.only`. Wait with web-first assertions (`await expect(locator).toBeVisible()`).
+2. [lint for raw locators] Locator priority: `getByRole` -> `getByLabel` -> `getByPlaceholder` -> `getByText` -> `getByTestId` (configured as `data-test`) as last resort. No CSS/XPath selectors (`page.locator()` is a lint error). Specs must import from `fixtures` (lint-enforced). For repeated elements, scope: `items.filter({ hasText }).getByRole(...)`.
+3. Assert on the page, not on values you already read: use `expect(locator).toHaveText(...)`, not `expect(await locator.textContent())`. Only exception: arithmetic across several labels, after waiting web-first (see `CheckoutPage.amount`).
 4. Every test is independent and runs in parallel (`fullyParallel`). No shared state, no ordering. Never depend on another test.
 5. API tests create their own data with `buildBooking()` (unique `firstname`) or the `createdBooking` fixture, and clean up. Never assert on list sizes or IDs you did not create: the public instance is shared.
 6. Assert API response shape (types, nested fields), not only the status code.

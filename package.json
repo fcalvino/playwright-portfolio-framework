@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "description": "Playwright + TypeScript test automation portfolio (saucedemo.com E2E, restful-booker API)",
+  "engines": {
+    "node": "^20.19.0 || ^22.13.0 || >=24"
+  },
   "scripts": {
     "test": "playwright test",
     "test:e2e": "playwright test --project=e2e",

@@ -13,8 +13,9 @@ on:
         default: '4'
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Manual runs get their own group so timing measurements never cancel each other.
+  group: ${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CI: true
@@ -35,6 +36,20 @@ jobs:
           if [ "$total" = "1" ]; then index='[1]'; else index='[1,2,3,4]'; fi
           echo "shard_total=$total" >> "$GITHUB_OUTPUT"
           echo "shard_index=$index" >> "$GITHUB_OUTPUT"
+
+  static-checks:
+    name: Lint and typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
 
   test:
     name: Shard ${{ matrix.shard_index }}/${{ needs.plan.outputs.shard_total }}
@@ -59,9 +74,6 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
-      - name: Lint and typecheck
-        if: matrix.shard_index == 1
-        run: npm run lint && npm run typecheck
       - name: Run tests (shard ${{ matrix.shard_index }}/${{ needs.plan.outputs.shard_total }})
         run: npx playwright test --shard=${{ matrix.shard_index }}/${{ needs.plan.outputs.shard_total }}
       - name: Upload blob report

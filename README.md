@@ -26,7 +26,7 @@ Two Playwright projects (`e2e`, `api`) share one config: `playwright.config.ts`.
 
 ## Run locally
 
-Requires Node 20+ (developed on Node 26).
+Requires Node 20.19+, 22.13+ or 24+ (ESLint 10 `engines`); developed on Node 26.
 
 ```bash
 npm ci
@@ -42,6 +42,9 @@ npm run lint && npm run typecheck
 
 `.github/workflows/playwright.yml` runs on push to `main`, pull requests and manual dispatch.
 
+Prerequisite: the workflow file must be on the repository's default branch (`main`) for the *Run workflow* button to appear and for pushes to trigger it.
+
+0. `static-checks` runs lint and typecheck in parallel with the test shards.
 1. `plan` decides the shard count (4 by default).
 2. `test` is a matrix of shards (`--shard=i/4`, `fail-fast: false`); each uploads `blob-report-<i>`.
 3. `merge-reports` downloads all blobs, runs `playwright merge-reports --reporter html` and uploads the `playwright-report` artifact.
@@ -51,7 +54,7 @@ To measure the baseline without sharding: Actions -> *Playwright Tests* -> *Run 
 ## Technical decisions
 
 - **No fixed waits.** `waitForTimeout`, `networkidle` and `force: true` are lint errors (`eslint-plugin-playwright`); synchronization is web-first assertions.
-- **Locators by role/placeholder/text.** `data-test` (via `getByTestId`) is the documented last resort, for elements with no accessible name (error banners, cart badge).
+- **Locators by role/placeholder/text.** `data-test` (via `getByTestId`) is the documented last resort, used where saucedemo exposes no accessible name: error banner, cart link/badge, inventory items, sort control and the price summary labels.
 - **`fullyParallel: true`.** Sharding then balances by test rather than by file, so shards stay even.
 - **Retries only in CI**, `trace: 'on-first-retry'`. Locally a flaky test fails loudly.
 - **Reporters:** HTML locally; `blob` + `github` in CI so shard results can be merged into one report.
@@ -75,7 +78,7 @@ To measure the baseline without sharding: Actions -> *Playwright Tests* -> *Run 
 
 How to fill it: run both variants a few times, then read durations from the run page, or with
 `gh run list --workflow "Playwright Tests" --json databaseId,displayTitle,startedAt,updatedAt` and `gh run view <id> --json jobs`.
-Wall-clock for 4 shards = `plan` + slowest `test` shard + `merge-reports`. Expect fixed overhead (checkout, `npm ci`, browser install) in every shard to limit the speedup on a suite this small.
+Manual runs are never cancelled by other runs. Wall-clock for 4 shards = `plan` + slowest `test` shard + `merge-reports` (lint/typecheck run alongside, not inside, the shards). Expect fixed overhead (checkout, `npm ci`, browser install) in every shard to limit the speedup on a suite this small.
 
 **Local reference (one machine, `CI=1` mode with 2 workers, shards run one after another) - indicative only, not CI**
 

@@ -8,10 +8,12 @@ test.describe('Booking CRUD', () => {
     expect(response.status()).toBe(200);
 
     const body = await response.json();
-    expect(body.bookingid).toEqual(expect.any(Number));
-    expect(body.booking).toEqual(payload);
-
-    await bookingApi.delete(body.bookingid, token); // cleanup
+    try {
+      expect(body.bookingid).toEqual(expect.any(Number));
+      expect(body.booking).toEqual(payload);
+    } finally {
+      await bookingApi.delete(body.bookingid, token); // cleanup even when assertions fail
+    }
   });
 
   test('GET /booking/:id returns the booking with the documented shape', async ({ bookingApi, createdBooking }) => {
