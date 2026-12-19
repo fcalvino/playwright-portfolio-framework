@@ -65,20 +65,25 @@ To measure the baseline without sharding: Actions -> *Playwright Tests* -> *Run 
 
 ## CI timings: with vs. without sharding
 
-> These must come from real GitHub Actions runs. Fill the CI table after pushing the repo; nothing in it has been measured yet.
+Measured on GitHub Actions (`ubuntu-latest`, 2026-12-19), 29 tests. Wall-clock is the run's `createdAt` to `updatedAt`, so it includes runner queue time; per-job durations are `startedAt` to `completedAt`. Lint/typecheck run as a separate parallel job and are not part of any shard.
 
-**CI (GitHub Actions, `ubuntu-latest`) - to be completed**
+| Run | Trigger | Shards | Wall-clock | Test job(s) | Merge | Result |
+|-----|---------|--------|-----------:|-------------|------:|--------|
+| 1 | dispatch | 1 | 97 s | 52 s | 9 s | pass |
+| 2 | dispatch | 4 | 84 s | 26 / 29 / 34 / 46 s (slowest 46 s) | 14 s | pass |
+| 3 | dispatch | 1 | 64 s | 30 s | 10 s | pass |
+| 4 | dispatch | 4 | 102 s | 33 / 45 / 29 / 26 s (slowest 45 s) | 11 s | pass |
+| 5 | push to `main` | 4 | 95 s | 34 / 36 / 40 / 50 s (slowest 50 s) | 9 s | pass |
 
-| Run | Shards | Wall-clock (workflow) | Slowest shard | Notes |
-|-----|--------|-----------------------|---------------|-------|
-| 1 | 1 | _pending_ | n/a | dispatch with `shard_total=1` |
-| 2 | 4 | _pending_ | _pending_ | default |
-| 3 | 1 | _pending_ | n/a | repeat to see variance |
-| 4 | 4 | _pending_ | _pending_ | repeat to see variance |
+| Config | Runs | Wall-clock (range) | Wall-clock (mean) | Slowest test job (range) |
+|--------|-----:|--------------------|------------------:|--------------------------|
+| 1 shard | 2 | 64-97 s | 81 s | 30-52 s |
+| 4 shards | 3 | 84-102 s | 94 s | 45-50 s |
 
-How to fill it: run both variants a few times, then read durations from the run page, or with
-`gh run list --workflow "Playwright Tests" --json databaseId,displayTitle,startedAt,updatedAt` and `gh run view <id> --json jobs`.
-Manual runs are never cancelled by other runs. Wall-clock for 4 shards = `plan` + slowest `test` shard + `merge-reports` (lint/typecheck run alongside, not inside, the shards). Expect fixed overhead (checkout, `npm ci`, browser install) in every shard to limit the speedup on a suite this small.
+**Reading:** at this suite size (29 tests, about 4.5 s of test time unsharded on a laptop) sharding gave **no measurable speedup**; the 4-shard runs were, if anything, slightly slower. Each job spends most of its time on checkout, `npm ci` and the Chromium install, and the 4-shard workflow also waits on the merge job plus the slowest of four runners. With only 2-3 runs per configuration and run-to-run variance (the two 1-shard runs differ by 33 s) the difference between configurations is within noise; the honest conclusion is "sharding does not pay off yet". It starts to pay off when test time per shard dominates the fixed setup cost, i.e. a much larger suite. The workflow keeps sharding because the structure (blob reports, merge, artifact) is the point of the portfolio and scales as tests are added.
+
+To reproduce: Actions -> *Playwright Tests* -> *Run workflow* with `shard_total` = 1 or 4, or `gh workflow run playwright.yml -f shard_total=1`, then
+`gh run view <id> --json createdAt,updatedAt,jobs`. Manual runs are never cancelled by other runs.
 
 **Local reference (one machine, `CI=1` mode with 2 workers, shards run one after another) - indicative only, not CI**
 
