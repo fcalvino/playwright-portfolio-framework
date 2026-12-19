@@ -1,5 +1,7 @@
 # Playwright + TypeScript test automation portfolio
 
+[![Playwright Tests](https://github.com/fcalvino/playwright-portfolio-framework/actions/workflows/playwright.yml/badge.svg?branch=main)](https://github.com/fcalvino/playwright-portfolio-framework/actions/workflows/playwright.yml?query=branch%3Amain)
+
 A small, opinionated test framework that runs against **public practice sites only**:
 
 | Layer | Target | Tests |
