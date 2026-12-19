@@ -11,7 +11,11 @@ export default defineConfig({
   retries: isCI ? 2 : 0,
   workers: isCI ? 2 : undefined,
   timeout: 30_000,
-  expect: { timeout: 7_000 },
+  expect: {
+    timeout: 7_000,
+    // Small tolerance for anti-aliasing; baselines are generated on Linux (see README).
+    toHaveScreenshot: { maxDiffPixelRatio: 0.01 },
+  },
   reporter: isCI
     ? [['blob'], ['github']]
     : [['html', { open: 'never' }], ['list']],
