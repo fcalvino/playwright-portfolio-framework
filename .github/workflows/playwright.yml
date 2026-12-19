@@ -1,0 +1,100 @@
+name: Playwright Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      shard_total:
+        description: 'Number of shards (use 1 to measure the unsharded baseline)'
+        type: choice
+        options: ['4', '1']
+        default: '4'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: true
+
+jobs:
+  plan:
+    name: Plan shards
+    runs-on: ubuntu-latest
+    outputs:
+      shard_total: ${{ steps.plan.outputs.shard_total }}
+      shard_index: ${{ steps.plan.outputs.shard_index }}
+    steps:
+      - id: plan
+        env:
+          INPUT_SHARDS: ${{ inputs.shard_total }}
+        run: |
+          total="${INPUT_SHARDS:-4}"
+          if [ "$total" = "1" ]; then index='[1]'; else index='[1,2,3,4]'; fi
+          echo "shard_total=$total" >> "$GITHUB_OUTPUT"
+          echo "shard_index=$index" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: Shard ${{ matrix.shard_index }}/${{ needs.plan.outputs.shard_total }}
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard_index: ${{ fromJSON(needs.plan.outputs.shard_index) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Lint and typecheck
+        if: matrix.shard_index == 1
+        run: npm run lint && npm run typecheck
+      - name: Run tests (shard ${{ matrix.shard_index }}/${{ needs.plan.outputs.shard_total }})
+        run: npx playwright test --shard=${{ matrix.shard_index }}/${{ needs.plan.outputs.shard_total }}
+      - name: Upload blob report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: blob-report-${{ matrix.shard_index }}
+          path: blob-report
+          retention-days: 1
+
+  merge-reports:
+    name: Merge reports
+    needs: test
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      - name: Download blob reports
+        uses: actions/download-artifact@v4
+        with:
+          path: all-blob-reports
+          pattern: blob-report-*
+          merge-multiple: true
+      - name: Merge into one HTML report
+        run: npx playwright merge-reports --reporter html ./all-blob-reports
+      - name: Upload HTML report
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 14
