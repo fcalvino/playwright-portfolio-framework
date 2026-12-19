@@ -1,0 +1,36 @@
+name: Update visual snapshots
+
+# Visual baselines are platform-specific (fonts/rendering). They are generated on the
+# same runner image that CI uses (ubuntu-latest) so the CI comparison is exact.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Branch or ref whose visual specs should be (re)baselined'
+        type: string
+        default: main
+
+jobs:
+  update:
+    name: Regenerate Linux baselines
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Regenerate snapshots
+        run: npx playwright test tests/e2e/visual.spec.ts --project=e2e --update-snapshots --reporter=list
+      - name: Upload snapshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-snapshots
+          path: tests/e2e/visual.spec.ts-snapshots
+          if-no-files-found: error
+          retention-days: 7
