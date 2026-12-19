@@ -2,6 +2,14 @@
 
 [![Playwright Tests](https://github.com/fcalvino/playwright-portfolio-framework/actions/workflows/playwright.yml/badge.svg?branch=main)](https://github.com/fcalvino/playwright-portfolio-framework/actions/workflows/playwright.yml?query=branch%3Amain)
 
+## What this repo shows
+
+- **Page Object Model and fixtures:** pages and test setup live in one place, so specs read like the user's steps.
+- **Typed API client:** one small client for restful-booker, with tests that create and clean up their own data.
+- **CI with sharding and combined reports:** 4 parallel shards whose results merge into a single HTML report.
+- **Written standards for agents:** `CLAUDE.md` plus lint rules let an AI agent add tests without breaking the conventions.
+- **Honest measurements:** real CI timings, including that sharding did not speed up a suite this small.
+
 A small, opinionated test framework that runs against **public practice sites only**:
 
 | Layer | Target | Tests |
