@@ -14,7 +14,7 @@ A small, opinionated test framework that runs against **public practice sites on
 
 | Layer | Target | Tests |
 |-------|--------|-------|
-| E2E (web) | [saucedemo.com](https://www.saucedemo.com) | 19: login (positive and negative), cart, checkout |
+| E2E (web) | [saucedemo.com](https://www.saucedemo.com) | 20: login (positive and negative), cart, checkout, 1 visual snapshot |
 | API | [restful-booker](https://restful-booker.herokuapp.com) | 10: CRUD, schema validation, auth failures, 404 |
 
 No real companies or private data. Credentials are the demo values published by those sites.
@@ -61,6 +61,26 @@ Prerequisite: the workflow file must be on the repository's default branch (`mai
 
 To measure the baseline without sharding: Actions -> *Playwright Tests* -> *Run workflow* -> `shard_total = 1`.
 
+## Visual tests
+
+`tests/e2e/visual.spec.ts` compares the saucedemo login page with a baseline image using `toHaveScreenshot`.
+
+- Baselines live in `tests/e2e/visual.spec.ts-snapshots/` and are **Linux-only** (`*-e2e-linux.png`), generated on the same `ubuntu-latest` image CI uses, because fonts and anti-aliasing differ between operating systems.
+- On macOS/Windows the visual test is skipped locally (not failed). CI is the source of truth.
+- A small tolerance (`maxDiffPixelRatio: 0.01`) is set in `playwright.config.ts`.
+
+**Update the baselines** after an intentional UI change:
+1. Actions -> *Update visual snapshots* -> *Run workflow* (set `ref` to your branch).
+2. Download the `visual-snapshots` artifact from the run and review the images.
+3. Copy them into `tests/e2e/visual.spec.ts-snapshots/` and commit.
+
+Or with Docker, using the image that matches the installed Playwright version:
+```bash
+docker run --rm -v "$PWD":/work -w /work mcr.microsoft.com/playwright:v1.66.1-noble \
+  sh -c "npm ci && npx playwright test tests/e2e/visual.spec.ts --project=e2e --update-snapshots"
+```
+(The Docker route was not exercised for this repo; the workflow is the verified path.)
+
 ## Technical decisions
 
 - **No fixed waits.** `waitForTimeout`, `networkidle` and `force: true` are lint errors (`eslint-plugin-playwright`); synchronization is web-first assertions.
@@ -75,7 +95,7 @@ To measure the baseline without sharding: Actions -> *Playwright Tests* -> *Run 
 
 ## CI timings: with vs. without sharding
 
-Measured on GitHub Actions (`ubuntu-latest`, 2026-12-19), 29 tests. Wall-clock is the run's `createdAt` to `updatedAt`, so it includes runner queue time; per-job durations are `startedAt` to `completedAt`. Lint/typecheck run as a separate parallel job and are not part of any shard.
+Measured on GitHub Actions (`ubuntu-latest`, 2026-12-19), 29 tests (before the visual test was added). Wall-clock is the run's `createdAt` to `updatedAt`, so it includes runner queue time; per-job durations are `startedAt` to `completedAt`. Lint/typecheck run as a separate parallel job and are not part of any shard.
 
 | Run | Trigger | Shards | Wall-clock | Test job(s) | Merge | Result |
 |-----|---------|--------|-----------:|-------------|------:|--------|
